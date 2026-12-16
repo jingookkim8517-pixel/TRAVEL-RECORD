@@ -92,6 +92,29 @@ class Visit {
 
   PostStatus statusOf(Channel channel) =>
       posts[channel] ?? PostStatus.notPosted;
+
+  Visit copyWith({
+    Place? place,
+    List<String>? assetIds,
+    List<MenuLine>? menus,
+    int? rating,
+    String? memo,
+    int? tripId,
+    Map<Channel, PostStatus>? posts,
+  }) {
+    return Visit(
+      id: id,
+      place: place ?? this.place,
+      startUtc: startUtc,
+      endUtc: endUtc,
+      assetIds: assetIds ?? this.assetIds,
+      menus: menus ?? this.menus,
+      rating: rating ?? this.rating,
+      memo: memo ?? this.memo,
+      tripId: tripId ?? this.tripId,
+      posts: posts ?? this.posts,
+    );
+  }
 }
 
 class Trip {

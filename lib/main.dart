@@ -1,9 +1,48 @@
-import 'package:flutter/material.dart';
+import 'dart:io';
 
-void main() => runApp(const TravelRecordApp());
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+
+import 'features/gallery/gallery_scanner.dart';
+import 'features/gallery/photo_manager_source.dart';
+import 'features/places/place_service.dart';
+import 'features/records/visit_repository.dart';
+import 'screens/timeline_screen.dart';
+import 'screens/today_screen.dart';
+
+/// 화면이 쓰는 서비스 묶음. 테스트에서는 가짜로 바꿔 넣는다.
+class AppDeps {
+  const AppDeps({
+    required this.gallery,
+    required this.places,
+    required this.repo,
+  });
+
+  final GallerySource gallery;
+  final PlaceService places;
+  final VisitRepository repo;
+}
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final dir = await getApplicationDocumentsDirectory();
+  runApp(TravelRecordApp(
+    deps: AppDeps(
+      gallery: PhotoManagerGallerySource(),
+      places: KakaoPlaceService(
+        http.Client(),
+        const String.fromEnvironment('KAKAO_REST_KEY'),
+      ),
+      repo: VisitRepository(FileVisitStore(File('${dir.path}/visits.json'))),
+    ),
+  ));
+}
 
 class TravelRecordApp extends StatelessWidget {
-  const TravelRecordApp({super.key});
+  const TravelRecordApp({super.key, required this.deps});
+
+  final AppDeps deps;
 
   @override
   Widget build(BuildContext context) {
@@ -13,13 +52,15 @@ class TravelRecordApp extends StatelessWidget {
         colorSchemeSeed: const Color(0xFF1F3A5F),
         useMaterial3: true,
       ),
-      home: const HomeShell(),
+      home: HomeShell(deps: deps),
     );
   }
 }
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, required this.deps});
+
+  final AppDeps deps;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -27,25 +68,32 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   static const _titles = ['오늘', '지도', '타임라인', '설정'];
-  static const _placeholders = [
-    '오늘 찍은 사진으로 방문 후보를 보여줄 화면입니다',
-    '다녀온 곳을 지도에 표시할 화면입니다',
-    '아직 기록이 없습니다',
-    '계정과 권한을 설정할 화면입니다',
-  ];
 
   int _index = 0;
+
+  Widget _page() {
+    final deps = widget.deps;
+    switch (_index) {
+      case 0:
+        return TodayScreen(
+          scanner: GalleryScanner(deps.gallery),
+          places: deps.places,
+          repo: deps.repo,
+        );
+      case 2:
+        return TimelineScreen(repo: deps.repo, gallery: deps.gallery);
+      case 1:
+        return const Center(child: Text('지도는 다음 단계에서 추가됩니다'));
+      default:
+        return const Center(child: Text('설정은 다음 단계에서 추가됩니다'));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(_titles[_index])),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(_placeholders[_index], textAlign: TextAlign.center),
-        ),
-      ),
+      body: KeyedSubtree(key: ValueKey(_index), child: _page()),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),

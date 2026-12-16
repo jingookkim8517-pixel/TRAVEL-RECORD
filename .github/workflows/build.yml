@@ -22,10 +22,17 @@ jobs:
         run: |
           flutter create --platforms android --org com.meolgook --project-name travel_record .
           rm -f test/widget_test.dart
+      - name: Add Android permissions and app name
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i '0,/<application/s#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>\n    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>\n    <application#' "$M"
+          sed -i 's#android:label="[^"]*"#android:label="여행 기록"#' "$M"
+          test "$(grep -c uses-permission "$M")" -ge 4
+          cat "$M"
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - run: flutter build apk --release
+      - run: flutter build apk --release --dart-define=KAKAO_REST_KEY=${{ secrets.KAKAO_REST_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: travel-record-apk
