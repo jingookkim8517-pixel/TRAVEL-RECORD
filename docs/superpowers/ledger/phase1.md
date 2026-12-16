@@ -11,3 +11,4 @@ Ruling: drift 대신 JSON 파일 저장(VisitStore) — 코드 생성 단계가 
 Ruling: riverpod 없이 AppDeps를 생성자로 전달 — 화면 수가 적음 — 화면이 늘면 전달이 번거로워짐.
 Ruling: 오늘 화면은 '기록·버린 사진이 든 후보를 숨김' 대신 그 사진을 묶기 전에 제외 — 같은 장소에서 나중에 찍은 사진이 숨겨지지 않게 — 한 방문이 두 기록으로 나뉠 수 있음.
 Ruling: 타임라인 목록·검색과 상세 화면의 문구 복사를 Task 6과 함께 구현(지도와 여행 저장은 Task 7에 남김).
+Task 4,5,6 (+타임라인 목록): complete (commit 15bdd32, CI run 49746890516: flutter test 62개 통과, APK 49.3MB 빌드 — 첫 시도는 Maven Central 429로 실패해 재실행)
