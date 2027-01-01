@@ -47,7 +47,7 @@ class TravelRecordApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '여행 기록',
+      title: 'Hot Place rec.',
       theme: ThemeData(
         colorSchemeSeed: const Color(0xFF1F3A5F),
         useMaterial3: true,

@@ -26,7 +26,7 @@ jobs:
         run: |
           M=android/app/src/main/AndroidManifest.xml
           sed -i '0,/<application/s#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>\n    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>\n    <application#' "$M"
-          sed -i 's#android:label="[^"]*"#android:label="여행 기록"#' "$M"
+          sed -i 's#android:label="[^"]*"#android:label="Hot Place rec."#' "$M"
           test "$(grep -c uses-permission "$M")" -ge 4
           cat "$M"
       - run: flutter pub get
