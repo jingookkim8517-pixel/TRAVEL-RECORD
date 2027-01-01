@@ -6,8 +6,10 @@ import 'package:path_provider/path_provider.dart';
 
 import 'features/gallery/gallery_scanner.dart';
 import 'features/gallery/photo_manager_source.dart';
+import 'features/launch/app_launcher.dart';
 import 'features/places/place_service.dart';
 import 'features/records/visit_repository.dart';
+import 'features/settings/settings_repository.dart';
 import 'screens/timeline_screen.dart';
 import 'screens/today_screen.dart';
 
@@ -17,11 +19,15 @@ class AppDeps {
     required this.gallery,
     required this.places,
     required this.repo,
+    required this.settings,
+    required this.launcher,
   });
 
   final GallerySource gallery;
   final PlaceService places;
   final VisitRepository repo;
+  final SettingsRepository settings;
+  final AppLauncher launcher;
 }
 
 Future<void> main() async {
@@ -35,6 +41,10 @@ Future<void> main() async {
         const String.fromEnvironment('KAKAO_REST_KEY'),
       ),
       repo: VisitRepository(FileVisitStore(File('${dir.path}/visits.json'))),
+      settings: SettingsRepository(
+        FileVisitStore(File('${dir.path}/settings.json')),
+      ),
+      launcher: AndroidAppLauncher(),
     ),
   ));
 }
@@ -80,6 +90,8 @@ class _HomeShellState extends State<HomeShell> {
           scanner: GalleryScanner(deps.gallery),
           places: deps.places,
           repo: deps.repo,
+          settings: deps.settings,
+          launcher: deps.launcher,
         );
       case 2:
         return TimelineScreen(repo: deps.repo, gallery: deps.gallery);

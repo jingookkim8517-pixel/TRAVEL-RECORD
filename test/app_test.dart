@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:travel_record/features/gallery/gallery_scanner.dart';
 import 'package:travel_record/features/records/visit_repository.dart';
+import 'package:travel_record/features/settings/settings_repository.dart';
 import 'package:travel_record/main.dart';
 
 import 'fakes.dart';
@@ -12,6 +13,8 @@ void main() {
         gallery: FakeGallery(access: GalleryAccess.denied),
         places: FakePlaces(),
         repo: VisitRepository(MemoryVisitStore()),
+        settings: SettingsRepository(MemoryVisitStore()),
+        launcher: FakeLauncher(),
       ),
     ));
     await tester.pumpAndSettle();

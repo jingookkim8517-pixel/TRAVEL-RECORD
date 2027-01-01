@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import '../core/format.dart';
 import '../core/models.dart';
 import '../features/gallery/gallery_scanner.dart';
+import '../features/launch/app_launcher.dart';
 import '../features/places/place_service.dart';
 import '../features/records/visit_repository.dart';
+import '../features/settings/settings_repository.dart';
+import 'album_picker_screen.dart';
 import 'confirm_visit_screen.dart';
 import 'photo_thumb.dart';
 
@@ -15,12 +18,16 @@ class TodayScreen extends StatefulWidget {
     required this.scanner,
     required this.places,
     required this.repo,
+    required this.settings,
+    required this.launcher,
     this.day,
   });
 
   final GalleryScanner scanner;
   final PlaceService places;
   final VisitRepository repo;
+  final SettingsRepository settings;
+  final AppLauncher launcher;
 
   /// 한국 시간 기준 날짜. 비우면 오늘.
   final DateTime? day;
@@ -29,33 +36,54 @@ class TodayScreen extends StatefulWidget {
   State<TodayScreen> createState() => _TodayScreenState();
 }
 
-class _TodayScreenState extends State<TodayScreen> {
+class _TodayScreenState extends State<TodayScreen>
+    with WidgetsBindingObserver {
   bool _loading = true;
   bool _denied = false;
+  int _albumCount = 0;
   List<VisitDraft> _drafts = const [];
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// 카메라나 갤러리 앱에서 돌아오면 새 사진을 다시 읽는다.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _load();
   }
 
   Future<void> _load() async {
     setState(() => _loading = true);
     final access = await widget.scanner.source.requestAccess();
     var drafts = const <VisitDraft>[];
+    final albumIds = await widget.settings.albumIds();
     if (access != GalleryAccess.denied) {
       final exclude = {
         ...await widget.repo.usedAssetIds(),
         ...await widget.repo.dismissedAssetIds(),
       };
       drafts = await widget.scanner
-          .draftsForDay(widget.day ?? kstToday(), exclude: exclude);
+          .draftsForDay(
+        widget.day ?? kstToday(),
+        exclude: exclude,
+        albumIds: albumIds,
+      );
     }
     if (!mounted) return;
     setState(() {
       _loading = false;
       _denied = access == GalleryAccess.denied;
+      _albumCount = albumIds.length;
       _drafts = drafts;
     });
   }
@@ -79,8 +107,71 @@ class _TodayScreenState extends State<TodayScreen> {
     await _load();
   }
 
+  Future<void> _pickAlbums() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AlbumPickerScreen(
+          gallery: widget.scanner.source,
+          settings: widget.settings,
+        ),
+      ),
+    );
+    if (changed == true) await _load();
+  }
+
+  Future<void> _open(Future<bool> Function() launch, String failure) async {
+    final ok = await launch();
+    if (ok || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failure)));
+  }
+
   @override
   Widget build(BuildContext context) {
+    return Column(
+      children: [
+        ListTile(
+          leading: const Icon(Icons.photo_library_outlined),
+          title: const Text('사진 가져오는 곳'),
+          subtitle: Text(_albumCount == 0 ? '모든 앨범' : '앨범 $_albumCount개'),
+          trailing: TextButton(
+            onPressed: _pickAlbums,
+            child: const Text('변경'),
+          ),
+        ),
+        Expanded(child: _content()),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.photo_camera),
+                  label: const Text('카메라 열기'),
+                  onPressed: () => _open(
+                    widget.launcher.openCamera,
+                    '카메라 앱을 열 수 없습니다',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.photo),
+                  label: const Text('갤러리 열기'),
+                  onPressed: () => _open(
+                    widget.launcher.openGallery,
+                    '갤러리 앱을 열 수 없습니다',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _content() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_denied) {
       return _Message(

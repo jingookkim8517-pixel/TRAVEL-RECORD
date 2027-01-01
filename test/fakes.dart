@@ -2,22 +2,51 @@ import 'dart:typed_data';
 
 import 'package:travel_record/core/models.dart';
 import 'package:travel_record/features/gallery/gallery_scanner.dart';
+import 'package:travel_record/features/launch/app_launcher.dart';
 import 'package:travel_record/features/places/place_service.dart';
 
 class FakeGallery implements GallerySource {
-  FakeGallery({this.access = GalleryAccess.granted, this.photos = const []});
+  FakeGallery({
+    this.access = GalleryAccess.granted,
+    this.photos = const [],
+    this.albumOf = const {},
+  });
 
   GalleryAccess access;
   List<PhotoRef> photos;
+
+  /// 사진 ID → 앨범 ID. 없는 사진은 'etc' 앨범.
+  Map<String, String> albumOf;
+
+  @override
+  Future<List<Album>> albums() async {
+    final counts = <String, int>{};
+    for (final p in photos) {
+      final id = albumOf[p.assetId] ?? 'etc';
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+    return [
+      for (final e in counts.entries)
+        Album(id: e.key, name: e.key, count: e.value),
+    ];
+  }
 
   @override
   Future<GalleryAccess> requestAccess() async => access;
 
   @override
-  Future<List<PhotoRef>> photosBetween(DateTime fromUtc, DateTime toUtc) async {
+  Future<List<PhotoRef>> photosBetween(
+    DateTime fromUtc,
+    DateTime toUtc, {
+    Set<String> albumIds = const {},
+  }) async {
     return [
       for (final p in photos)
-        if (!p.takenAtUtc.isBefore(fromUtc) && p.takenAtUtc.isBefore(toUtc)) p,
+        if (!p.takenAtUtc.isBefore(fromUtc) &&
+            p.takenAtUtc.isBefore(toUtc) &&
+            (albumIds.isEmpty ||
+                albumIds.contains(albumOf[p.assetId] ?? 'etc')))
+          p,
     ];
   }
 
@@ -61,4 +90,24 @@ VisitDraft draftOf(List<PhotoRef> photos, {double? lat, double? lng}) {
     lat: lat,
     lng: lng,
   );
+}
+
+class FakeLauncher implements AppLauncher {
+  FakeLauncher({this.works = true});
+
+  final bool works;
+  int cameraOpened = 0;
+  int galleryOpened = 0;
+
+  @override
+  Future<bool> openCamera() async {
+    cameraOpened++;
+    return works;
+  }
+
+  @override
+  Future<bool> openGallery() async {
+    galleryOpened++;
+    return works;
+  }
 }

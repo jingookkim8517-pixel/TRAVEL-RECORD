@@ -14,22 +14,49 @@ class PhotoManagerGallerySource implements GallerySource {
   }
 
   @override
-  Future<List<PhotoRef>> photosBetween(DateTime fromUtc, DateTime toUtc) async {
+  Future<List<Album>> albums() async {
+    final paths = await PhotoManager.getAssetPathList(
+      type: RequestType.image,
+      hasAll: false,
+    );
+    final out = <Album>[];
+    for (final path in paths) {
+      out.add(Album(
+        id: path.id,
+        name: path.name,
+        count: await path.assetCountAsync,
+      ));
+    }
+    return out;
+  }
+
+  @override
+  Future<List<PhotoRef>> photosBetween(
+    DateTime fromUtc,
+    DateTime toUtc, {
+    Set<String> albumIds = const {},
+  }) async {
     final filter = FilterOptionGroup(
       createTimeCond: DateTimeCond(min: fromUtc.toLocal(), max: toUtc.toLocal()),
-      orders: [const OrderOption(type: OrderOptionType.createDate, asc: true)],
     );
-    final count = await PhotoManager.getAssetCount(
-      filterOption: filter,
+    final all = albumIds.isEmpty;
+    final paths = await PhotoManager.getAssetPathList(
       type: RequestType.image,
-    );
-    if (count == 0) return [];
-    final assets = await PhotoManager.getAssetListRange(
-      start: 0,
-      end: count,
       filterOption: filter,
-      type: RequestType.image,
+      hasAll: all,
+      onlyAll: all,
     );
+    final seen = <String>{};
+    final assets = <AssetEntity>[];
+    for (final path in paths) {
+      if (!all && !albumIds.contains(path.id)) continue;
+      final count = await path.assetCountAsync;
+      if (count == 0) continue;
+      for (final asset in await path.getAssetListRange(start: 0, end: count)) {
+        if (seen.add(asset.id)) assets.add(asset);
+      }
+    }
+    assets.sort((a, b) => a.createDateTime.compareTo(b.createDateTime));
 
     final out = <PhotoRef>[];
     for (final asset in assets) {

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:travel_record/core/models.dart';
 import 'package:travel_record/features/gallery/gallery_scanner.dart';
 import 'package:travel_record/features/records/visit_repository.dart';
+import 'package:travel_record/features/settings/settings_repository.dart';
 import 'package:travel_record/screens/today_screen.dart';
 
 import '../fakes.dart';
@@ -12,6 +13,8 @@ Future<void> pumpToday(
   required FakeGallery gallery,
   FakePlaces? places,
   required VisitRepository repo,
+  SettingsRepository? settings,
+  FakeLauncher? launcher,
 }) async {
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
@@ -19,6 +22,8 @@ Future<void> pumpToday(
         scanner: GalleryScanner(gallery),
         places: places ?? FakePlaces(),
         repo: repo,
+        settings: settings ?? SettingsRepository(MemoryVisitStore()),
+        launcher: launcher ?? FakeLauncher(),
         day: DateTime(2026, 12, 16),
       ),
     ),
@@ -124,5 +129,88 @@ void main() {
     expect(find.text('기록할 새 사진이 없습니다'), findsOneWidget);
     expect(await repo.dismissedAssetIds(), {'a', 'b'});
     expect(await repo.all(), isEmpty);
+  });
+
+  testWidgets('카메라 열기 버튼이 카메라 앱을 연다', (tester) async {
+    final launcher = FakeLauncher();
+    await pumpToday(
+      tester,
+      gallery: FakeGallery(),
+      repo: VisitRepository(MemoryVisitStore()),
+      launcher: launcher,
+    );
+    await tester.tap(find.text('카메라 열기'));
+    await tester.pumpAndSettle();
+    expect(launcher.cameraOpened, 1);
+    await tester.tap(find.text('갤러리 열기'));
+    await tester.pumpAndSettle();
+    expect(launcher.galleryOpened, 1);
+  });
+
+  testWidgets('권한이 없어도 카메라 버튼은 보인다', (tester) async {
+    await pumpToday(
+      tester,
+      gallery: FakeGallery(access: GalleryAccess.denied),
+      repo: VisitRepository(MemoryVisitStore()),
+    );
+    expect(find.text('카메라 열기'), findsOneWidget);
+  });
+
+  testWidgets('카메라 앱을 못 열면 알려준다', (tester) async {
+    await pumpToday(
+      tester,
+      gallery: FakeGallery(),
+      repo: VisitRepository(MemoryVisitStore()),
+      launcher: FakeLauncher(works: false),
+    );
+    await tester.tap(find.text('카메라 열기'));
+    await tester.pumpAndSettle();
+    expect(find.text('카메라 앱을 열 수 없습니다'), findsOneWidget);
+  });
+
+  testWidgets('카메라에서 돌아오면 새 사진이 후보로 보인다', (tester) async {
+    final gallery = FakeGallery();
+    await pumpToday(
+      tester,
+      gallery: gallery,
+      repo: VisitRepository(MemoryVisitStore()),
+    );
+    expect(find.text('기록할 새 사진이 없습니다'), findsOneWidget);
+
+    gallery.photos = [photoKst('new', 15, 0, lat: 34.31, lng: 126.75)];
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('15:00 · 사진 1장 · 위치 있음'), findsOneWidget);
+  });
+
+  testWidgets('고른 앨범의 사진만 후보가 된다', (tester) async {
+    final settings = SettingsRepository(MemoryVisitStore());
+    final gallery = FakeGallery(
+      photos: [
+        photoKst('c1', 12, 0, lat: 34.31, lng: 126.75),
+        photoKst('s1', 18, 0),
+      ],
+      albumOf: {'c1': 'Camera', 's1': 'Screenshots'},
+    );
+    await pumpToday(
+      tester,
+      gallery: gallery,
+      repo: VisitRepository(MemoryVisitStore()),
+      settings: settings,
+    );
+    expect(find.text('모든 앨범'), findsOneWidget);
+    expect(find.text('기록하기'), findsNWidgets(2));
+
+    await tester.tap(find.text('변경'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Camera'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('저장'));
+    await tester.pumpAndSettle();
+
+    expect(await settings.albumIds(), {'Camera'});
+    expect(find.text('앨범 1개'), findsOneWidget);
+    expect(find.text('기록하기'), findsOneWidget);
+    expect(find.text('12:00 · 사진 1장 · 위치 있음'), findsOneWidget);
   });
 }
