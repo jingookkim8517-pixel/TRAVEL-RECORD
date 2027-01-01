@@ -5,6 +5,9 @@ import 'package:http/http.dart' as http;
 import '../../core/models.dart';
 
 abstract class PlaceService {
+  /// 장소 검색을 쓸 수 있는지(키가 등록되어 있는지).
+  bool get available;
+
   /// 좌표 주변의 장소 후보. 가까운 순으로 최대 3개.
   Future<List<Place>> nearby(double lat, double lng);
 
@@ -57,6 +60,9 @@ class KakaoPlaceService implements PlaceService {
   final http.Client _client;
   final String _restKey;
   final Duration timeout;
+
+  @override
+  bool get available => _restKey.isNotEmpty;
 
   @override
   Future<List<Place>> nearby(double lat, double lng) async {

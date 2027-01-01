@@ -60,16 +60,23 @@ class FakeGallery implements GallerySource {
 }
 
 class FakePlaces implements PlaceService {
-  FakePlaces([this.result = const []]);
+  FakePlaces([this.result = const [], this.available = true]);
 
   final List<Place> result;
+
+  @override
+  final bool available;
+
+  String? lastKeyword;
 
   @override
   Future<List<Place>> nearby(double lat, double lng) async => result;
 
   @override
-  Future<List<Place>> search(String keyword, {double? lat, double? lng}) async =>
-      result;
+  Future<List<Place>> search(String keyword, {double? lat, double? lng}) async {
+    lastKeyword = keyword;
+    return result;
+  }
 }
 
 /// 2026-12-16 한국 시간 [hourKst]시 [minute]분에 찍은 사진.

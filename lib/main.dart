@@ -12,6 +12,8 @@ import 'features/records/visit_repository.dart';
 import 'features/settings/settings_repository.dart';
 import 'features/share/photo_sharer.dart';
 import 'features/share/post_sharer.dart';
+import 'screens/hot_place_screen.dart';
+import 'screens/splash_screen.dart';
 import 'screens/timeline_screen.dart';
 import 'screens/today_screen.dart';
 
@@ -38,6 +40,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final dir = await getApplicationDocumentsDirectory();
   runApp(TravelRecordApp(
+    showSplash: true,
     deps: AppDeps(
       gallery: PhotoManagerGallerySource(),
       places: KakaoPlaceService(
@@ -55,9 +58,16 @@ Future<void> main() async {
 }
 
 class TravelRecordApp extends StatelessWidget {
-  const TravelRecordApp({super.key, required this.deps});
+  const TravelRecordApp({
+    super.key,
+    required this.deps,
+    this.showSplash = false,
+  });
 
   final AppDeps deps;
+
+  /// 앱을 켤 때 시작 화면을 잠깐 보여줄지.
+  final bool showSplash;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +78,9 @@ class TravelRecordApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFFFFF6F4),
         useMaterial3: true,
       ),
-      home: HomeShell(deps: deps),
+      home: showSplash
+          ? SplashScreen(child: HomeShell(deps: deps))
+          : HomeShell(deps: deps),
     );
   }
 }
@@ -83,7 +95,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  static const _titles = ['오늘', '지도', '타임라인', '설정'];
+  static const _titles = ['핫플', '오늘', '지도', '타임라인', '설정'];
 
   int _index = 0;
 
@@ -91,6 +103,12 @@ class _HomeShellState extends State<HomeShell> {
     final deps = widget.deps;
     switch (_index) {
       case 0:
+        return HotPlaceScreen(
+          repo: deps.repo,
+          places: deps.places,
+          gallery: deps.gallery,
+        );
+      case 1:
         return TodayScreen(
           scanner: GalleryScanner(deps.gallery),
           places: deps.places,
@@ -99,9 +117,9 @@ class _HomeShellState extends State<HomeShell> {
           launcher: deps.launcher,
           sharer: deps.sharer,
         );
-      case 2:
+      case 3:
         return TimelineScreen(repo: deps.repo, gallery: deps.gallery);
-      case 1:
+      case 2:
         return const Center(child: Text('지도는 다음 단계에서 추가됩니다'));
       default:
         return const Center(child: Text('설정은 다음 단계에서 추가됩니다'));
@@ -117,6 +135,7 @@ class _HomeShellState extends State<HomeShell> {
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
+          NavigationDestination(icon: Icon(Icons.favorite), label: '핫플'),
           NavigationDestination(icon: Icon(Icons.today), label: '오늘'),
           NavigationDestination(icon: Icon(Icons.map), label: '지도'),
           NavigationDestination(icon: Icon(Icons.list), label: '타임라인'),
