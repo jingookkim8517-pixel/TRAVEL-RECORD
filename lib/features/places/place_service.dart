@@ -30,7 +30,8 @@ class _Hit {
     return _Hit(
       Place(
         name: name,
-        address: nonEmpty(d['road_address_name']) ?? nonEmpty(d['address_name']),
+        // 지번 주소에는 동 이름이 있어 지역 검색에 쓰기 좋다.
+        address: nonEmpty(d['address_name']) ?? nonEmpty(d['road_address_name']),
         category: nonEmpty(d['category_group_name']) ??
             categoryPath?.split('>').last.trim(),
         lat: double.tryParse('${d['y']}'),

@@ -118,12 +118,25 @@ Visit visitFromJson(Map<String, dynamic> j) {
   );
 }
 
+/// 사용자가 기록을 모아 두는 그룹(여행, 맛집, 성수동 같은 키워드).
+class VisitGroup {
+  const VisitGroup(this.name, this.visitIds);
+
+  final String name;
+  final Set<int> visitIds;
+}
+
 class VisitRepository {
   VisitRepository(this._store);
+
+  static const defaultGroups = ['여행', '맛집'];
 
   final VisitStore _store;
   final List<Visit> _visits = [];
   final Set<String> _dismissed = {};
+  final Map<String, Set<int>> _groups = {
+    for (final name in defaultGroups) name: <int>{},
+  };
   int _nextId = 1;
   Future<void>? _loading;
 
@@ -141,8 +154,25 @@ class VisitRepository {
       final dismissed = [
         for (final a in (map['dismissed'] as List? ?? const [])) '$a',
       ];
+      final rawGroups = map['groups'];
+      final groups = <String, Set<int>>{};
+      if (rawGroups is List) {
+        for (final g in rawGroups) {
+          if (g is Map && '${g['name'] ?? ''}'.trim().isNotEmpty) {
+            groups['${g['name']}'.trim()] = {
+              for (final id in (g['visitIds'] as List? ?? const []))
+                (id as num).toInt(),
+            };
+          }
+        }
+      }
       _visits.addAll(visits);
       _dismissed.addAll(dismissed);
+      if (rawGroups is List) {
+        _groups
+          ..clear()
+          ..addAll(groups);
+      }
       final maxId = _visits.fold<int>(0, (m, v) => v.id > m ? v.id : m);
       final stored = (map['nextId'] as num?)?.toInt() ?? 1;
       _nextId = stored > maxId ? stored : maxId + 1;
@@ -150,6 +180,9 @@ class VisitRepository {
       // 읽을 수 없는 파일은 보관해 두고 빈 상태로 시작한다.
       _visits.clear();
       _dismissed.clear();
+      _groups
+        ..clear()
+        ..addAll({for (final name in defaultGroups) name: <int>{}});
       _nextId = 1;
       await _store.backup(raw);
     }
@@ -161,7 +194,45 @@ class VisitRepository {
       'nextId': _nextId,
       'visits': [for (final v in _visits) visitToJson(v)],
       'dismissed': _dismissed.toList(),
+      'groups': [
+        for (final e in _groups.entries)
+          {'name': e.key, 'visitIds': e.value.toList()},
+      ],
     }));
+  }
+
+  /// 그룹 목록. 처음에는 여행·맛집 두 개가 있다.
+  Future<List<VisitGroup>> groups() async {
+    await _ensureLoaded();
+    return [
+      for (final e in _groups.entries) VisitGroup(e.key, {...e.value}),
+    ];
+  }
+
+  /// 이름이 비었거나 이미 있으면 아무것도 하지 않는다.
+  Future<void> addGroup(String name) async {
+    await _ensureLoaded();
+    final clean = name.trim();
+    if (clean.isEmpty || _groups.containsKey(clean)) return;
+    _groups[clean] = <int>{};
+    await _save();
+  }
+
+  Future<void> removeGroup(String name) async {
+    await _ensureLoaded();
+    if (_groups.remove(name) != null) await _save();
+  }
+
+  Future<void> addToGroup(String name, int visitId) async {
+    await _ensureLoaded();
+    final group = _groups[name];
+    if (group == null || !_visits.any((v) => v.id == visitId)) return;
+    if (group.add(visitId)) await _save();
+  }
+
+  Future<void> removeFromGroup(String name, int visitId) async {
+    await _ensureLoaded();
+    if (_groups[name]?.remove(visitId) ?? false) await _save();
   }
 
   /// 방문 후보를 사용자가 고른 장소로 확정해 저장하고 새 ID를 돌려준다.
@@ -200,6 +271,9 @@ class VisitRepository {
   Future<void> delete(int id) async {
     await _ensureLoaded();
     _visits.removeWhere((v) => v.id == id);
+    for (final ids in _groups.values) {
+      ids.remove(id);
+    }
     await _save();
   }
 

@@ -102,4 +102,51 @@ void main() {
     final again = await VisitRepository(FileVisitStore(file)).byId(id);
     expect(again!.place.address, '전남 완도군');
   });
+
+  test('처음에는 여행·맛집 그룹이 있다', () async {
+    final groups = await VisitRepository(MemoryVisitStore()).groups();
+    expect(groups.map((g) => g.name), ['여행', '맛집']);
+    expect(groups.every((g) => g.visitIds.isEmpty), isTrue);
+  });
+
+  test('그룹에 넣은 기록은 앱을 다시 켜도 남는다', () async {
+    final store = MemoryVisitStore();
+    final first = VisitRepository(store);
+    final id = await first.confirm(draft, place);
+    await first.addGroup(' 성수동 ');
+    await first.addGroup('성수동');
+    await first.addGroup('  ');
+    await first.addToGroup('성수동', id);
+    await first.addToGroup('맛집', id);
+    await first.addToGroup('맛집', id);
+    await first.addToGroup('없는 그룹', id);
+    await first.addToGroup('여행', 999);
+
+    final groups = await VisitRepository(store).groups();
+    expect(groups.map((g) => g.name), ['여행', '맛집', '성수동']);
+    expect(groups[0].visitIds, isEmpty);
+    expect(groups[1].visitIds, {id});
+    expect(groups[2].visitIds, {id});
+  });
+
+  test('기록을 지우면 그룹에서도 빠지고, 그룹을 지워도 기록은 남는다', () async {
+    final repo = VisitRepository(MemoryVisitStore());
+    final a = await repo.confirm(draft, place);
+    final b = await repo.confirm(draft, place);
+    await repo.addToGroup('맛집', a);
+    await repo.addToGroup('맛집', b);
+    await repo.removeFromGroup('맛집', b);
+    await repo.delete(a);
+    expect((await repo.groups())[1].visitIds, isEmpty);
+
+    await repo.removeGroup('여행');
+    expect((await repo.groups()).map((g) => g.name), ['맛집']);
+    expect((await repo.all()).length, 1);
+  });
+
+  test('그룹 정보가 없던 예전 저장 파일도 읽는다', () async {
+    final store = MemoryVisitStore('{"version":1,"nextId":1,"visits":[],"dismissed":[]}');
+    final groups = await VisitRepository(store).groups();
+    expect(groups.map((g) => g.name), ['여행', '맛집']);
+  });
 }
