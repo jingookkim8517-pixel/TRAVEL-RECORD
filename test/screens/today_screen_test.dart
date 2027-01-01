@@ -15,6 +15,7 @@ Future<void> pumpToday(
   required VisitRepository repo,
   SettingsRepository? settings,
   FakeLauncher? launcher,
+  FakeSharer? sharer,
 }) async {
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
@@ -24,6 +25,7 @@ Future<void> pumpToday(
         repo: repo,
         settings: settings ?? SettingsRepository(MemoryVisitStore()),
         launcher: launcher ?? FakeLauncher(),
+        sharer: sharer ?? FakeSharer(),
         day: DateTime(2026, 12, 16),
       ),
     ),
@@ -212,5 +214,96 @@ void main() {
     expect(find.text('앨범 1개'), findsOneWidget);
     expect(find.text('기록하기'), findsOneWidget);
     expect(find.text('12:00 · 사진 1장 · 위치 있음'), findsOneWidget);
+  });
+
+  testWidgets('기록이 없을 때 SNS 버튼을 누르면 안내한다', (tester) async {
+    await pumpToday(
+      tester,
+      gallery: FakeGallery(),
+      repo: VisitRepository(MemoryVisitStore()),
+    );
+    expect(find.text('인스타그램'), findsOneWidget);
+    expect(find.text('페이스북'), findsOneWidget);
+    await tester.tap(find.text('인스타그램'));
+    await tester.pumpAndSettle();
+    expect(find.text('먼저 방문을 기록해 주세요'), findsOneWidget);
+  });
+
+  testWidgets('SNS 버튼으로 문장과 사진을 넘기고 올렸음으로 표시한다', (tester) async {
+    final gallery = lunch();
+    final repo = VisitRepository(MemoryVisitStore());
+    final id = await repo.confirm(
+      draftOf(gallery.photos, lat: 34.31, lng: 126.75),
+      const Place(name: '완도 전복거리', address: '전남 완도군 완도읍'),
+      memo: '국물이 진하다',
+    );
+    final sharer = FakeSharer();
+    await pumpToday(tester, gallery: gallery, repo: repo, sharer: sharer);
+
+    await tester.tap(find.text('인스타그램'));
+    await tester.pumpAndSettle();
+    expect(find.text('인스타그램에 올리기'), findsOneWidget);
+    expect(find.text('사진 2장 선택'), findsOneWidget);
+
+    await tester.enterText(
+        find.widgetWithText(TextField, '사진 위에 넣을 문구 (선택)'), '완도 여행');
+    await tester.ensureVisible(find.text('인스타그램 앱으로 넘기기'));
+    await tester.tap(find.text('인스타그램 앱으로 넘기기'));
+    await tester.pumpAndSettle();
+
+    final call = sharer.calls.single;
+    expect(call['text'], '완도 전복거리 — 국물이 진하다\n#완도군 #완도읍 #완도전복거리');
+    expect(call['assetIds'], ['a', 'b']);
+    expect(call['overlayText'], '완도 여행');
+
+    expect(find.text('인스타그램에 올렸나요?'), findsOneWidget);
+    await tester.tap(find.text('올렸음'));
+    await tester.pumpAndSettle();
+    final saved = (await repo.byId(id))!;
+    expect(saved.statusOf(Channel.instagram), PostStatus.posted);
+    expect(saved.statusOf(Channel.facebook), PostStatus.notPosted);
+  });
+
+  testWidgets('넘기지 못하면 올렸는지 묻지 않는다', (tester) async {
+    final gallery = lunch();
+    final repo = VisitRepository(MemoryVisitStore());
+    final id = await repo.confirm(
+      draftOf(gallery.photos),
+      const Place(name: '식당'),
+    );
+    await pumpToday(
+      tester,
+      gallery: gallery,
+      repo: repo,
+      sharer: FakeSharer(works: false),
+    );
+    await tester.tap(find.text('페이스북'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('페이스북 앱으로 넘기기'));
+    await tester.tap(find.text('페이스북 앱으로 넘기기'));
+    await tester.pumpAndSettle();
+    expect(find.text('페이스북에 올렸나요?'), findsNothing);
+    expect((await repo.byId(id))!.statusOf(Channel.facebook),
+        PostStatus.notPosted);
+  });
+
+  testWidgets('사용하는 SNS를 고르면 올리기 줄이 바뀐다', (tester) async {
+    final settings = SettingsRepository(MemoryVisitStore());
+    await pumpToday(
+      tester,
+      gallery: FakeGallery(),
+      repo: VisitRepository(MemoryVisitStore()),
+      settings: settings,
+    );
+    expect(find.text('블로그'), findsNothing);
+    await tester.tap(find.byTooltip('사용하는 SNS 고르기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('블로그'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+    expect(find.text('블로그'), findsOneWidget);
+    expect(await settings.snsChannels(),
+        [Channel.instagram, Channel.facebook, Channel.naverBlog]);
   });
 }

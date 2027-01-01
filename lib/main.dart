@@ -10,6 +10,8 @@ import 'features/launch/app_launcher.dart';
 import 'features/places/place_service.dart';
 import 'features/records/visit_repository.dart';
 import 'features/settings/settings_repository.dart';
+import 'features/share/photo_sharer.dart';
+import 'features/share/post_sharer.dart';
 import 'screens/timeline_screen.dart';
 import 'screens/today_screen.dart';
 
@@ -21,6 +23,7 @@ class AppDeps {
     required this.repo,
     required this.settings,
     required this.launcher,
+    required this.sharer,
   });
 
   final GallerySource gallery;
@@ -28,6 +31,7 @@ class AppDeps {
   final VisitRepository repo;
   final SettingsRepository settings;
   final AppLauncher launcher;
+  final PostSharer sharer;
 }
 
 Future<void> main() async {
@@ -45,6 +49,7 @@ Future<void> main() async {
         FileVisitStore(File('${dir.path}/settings.json')),
       ),
       launcher: AndroidAppLauncher(),
+      sharer: PhotoSharer(),
     ),
   ));
 }
@@ -92,6 +97,7 @@ class _HomeShellState extends State<HomeShell> {
           repo: deps.repo,
           settings: deps.settings,
           launcher: deps.launcher,
+          sharer: deps.sharer,
         );
       case 2:
         return TimelineScreen(repo: deps.repo, gallery: deps.gallery);

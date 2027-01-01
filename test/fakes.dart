@@ -4,6 +4,7 @@ import 'package:travel_record/core/models.dart';
 import 'package:travel_record/features/gallery/gallery_scanner.dart';
 import 'package:travel_record/features/launch/app_launcher.dart';
 import 'package:travel_record/features/places/place_service.dart';
+import 'package:travel_record/features/share/post_sharer.dart';
 
 class FakeGallery implements GallerySource {
   FakeGallery({
@@ -108,6 +109,29 @@ class FakeLauncher implements AppLauncher {
   @override
   Future<bool> openGallery() async {
     galleryOpened++;
+    return works;
+  }
+}
+
+class FakeSharer implements PostSharer {
+  FakeSharer({this.works = true});
+
+  final bool works;
+  final List<Map<String, Object>> calls = [];
+
+  @override
+  Future<bool> share({
+    required String text,
+    required List<String> assetIds,
+    String overlayText = '',
+    OverlayPosition position = OverlayPosition.bottom,
+  }) async {
+    calls.add({
+      'text': text,
+      'assetIds': assetIds,
+      'overlayText': overlayText,
+      'position': position,
+    });
     return works;
   }
 }

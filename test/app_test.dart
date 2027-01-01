@@ -15,6 +15,7 @@ void main() {
         repo: VisitRepository(MemoryVisitStore()),
         settings: SettingsRepository(MemoryVisitStore()),
         launcher: FakeLauncher(),
+        sharer: FakeSharer(),
       ),
     ));
     await tester.pumpAndSettle();

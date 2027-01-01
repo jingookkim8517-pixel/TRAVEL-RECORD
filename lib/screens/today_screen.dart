@@ -7,7 +7,9 @@ import '../features/launch/app_launcher.dart';
 import '../features/places/place_service.dart';
 import '../features/records/visit_repository.dart';
 import '../features/settings/settings_repository.dart';
+import '../features/share/post_sharer.dart';
 import 'album_picker_screen.dart';
+import 'compose_post_screen.dart';
 import 'confirm_visit_screen.dart';
 import 'photo_thumb.dart';
 
@@ -20,6 +22,7 @@ class TodayScreen extends StatefulWidget {
     required this.repo,
     required this.settings,
     required this.launcher,
+    required this.sharer,
     this.day,
   });
 
@@ -28,6 +31,7 @@ class TodayScreen extends StatefulWidget {
   final VisitRepository repo;
   final SettingsRepository settings;
   final AppLauncher launcher;
+  final PostSharer sharer;
 
   /// 한국 시간 기준 날짜. 비우면 오늘.
   final DateTime? day;
@@ -41,6 +45,7 @@ class _TodayScreenState extends State<TodayScreen>
   bool _loading = true;
   bool _denied = false;
   int _albumCount = 0;
+  List<Channel> _sns = const [];
   List<VisitDraft> _drafts = const [];
 
   @override
@@ -67,6 +72,7 @@ class _TodayScreenState extends State<TodayScreen>
     final access = await widget.scanner.source.requestAccess();
     var drafts = const <VisitDraft>[];
     final albumIds = await widget.settings.albumIds();
+    final sns = await widget.settings.snsChannels();
     if (access != GalleryAccess.denied) {
       final exclude = {
         ...await widget.repo.usedAssetIds(),
@@ -84,6 +90,7 @@ class _TodayScreenState extends State<TodayScreen>
       _loading = false;
       _denied = access == GalleryAccess.denied;
       _albumCount = albumIds.length;
+      _sns = sns;
       _drafts = drafts;
     });
   }
@@ -119,6 +126,95 @@ class _TodayScreenState extends State<TodayScreen>
     if (changed == true) await _load();
   }
 
+  /// SNS 버튼: 올릴 기록을 고르고 작성 화면을 연다.
+  Future<void> _post(Channel channel) async {
+    final visits = await widget.repo.all();
+    if (!mounted) return;
+    if (visits.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('먼저 방문을 기록해 주세요')),
+      );
+      return;
+    }
+    Visit? visit = visits.first;
+    if (visits.length > 1) {
+      visit = await showModalBottomSheet<Visit>(
+        context: context,
+        builder: (context) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(title: Text('어느 기록을 올릴까요?')),
+              for (final v in visits.take(10))
+                ListTile(
+                  leading: const Icon(Icons.place),
+                  title: Text(v.place.name),
+                  subtitle: Text('${ymd(v.startUtc)} ${hm(v.startUtc)}'),
+                  onTap: () => Navigator.of(context).pop(v),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (visit == null || !mounted) return;
+    final picked = visit;
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ComposePostScreen(
+          visit: picked,
+          channel: channel,
+          repo: widget.repo,
+          gallery: widget.scanner.source,
+          sharer: widget.sharer,
+        ),
+      ),
+    );
+  }
+
+  /// 올리기 줄에 보일 SNS를 고른다.
+  Future<void> _editSns() async {
+    final picked = {..._sns};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('사용하는 SNS'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final c in Channel.values)
+                CheckboxListTile(
+                  value: picked.contains(c),
+                  title: Text(channelLabel(c)),
+                  onChanged: (on) => setLocal(() {
+                    if (on == true) {
+                      picked.add(c);
+                    } else {
+                      picked.remove(c);
+                    }
+                  }),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('취소'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('확인'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    await widget.settings.setSnsChannels(picked);
+    await _load();
+  }
+
   Future<void> _open(Future<bool> Function() launch, String failure) async {
     final ok = await launch();
     if (ok || !mounted) return;
@@ -139,6 +235,40 @@ class _TodayScreenState extends State<TodayScreen>
           ),
         ),
         Expanded(child: _content()),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+          child: Row(
+            children: [
+              const Text(
+                'SNS 올리기',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final c in _sns)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ActionChip(
+                            label: Text(channelLabel(c)),
+                            onPressed: () => _post(c),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: '사용하는 SNS 고르기',
+                icon: const Icon(Icons.add_circle_outline),
+                onPressed: _editSns,
+              ),
+            ],
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
           child: Row(

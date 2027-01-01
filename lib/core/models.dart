@@ -60,7 +60,21 @@ class MenuLine {
   final int? priceWon;
 }
 
-enum Channel { instagram, facebook }
+enum Channel { instagram, facebook, naverBlog, x }
+
+/// 화면에 보이는 SNS 이름.
+String channelLabel(Channel c) {
+  switch (c) {
+    case Channel.instagram:
+      return '인스타그램';
+    case Channel.facebook:
+      return '페이스북';
+    case Channel.naverBlog:
+      return '블로그';
+    case Channel.x:
+      return 'X';
+  }
+}
 
 enum PostStatus { notPosted, scheduled, posted, failed }
 
