@@ -34,6 +34,17 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - name: Use the fixed signing key when it is registered
+        env:
+          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            mkdir -p ~/.android
+            echo "$KS" | base64 -d > ~/.android/debug.keystore
+            echo "Fixed signing key in use"
+          else
+            echo "No fixed signing key registered; this build uses a temporary key"
+          fi
       - run: flutter build apk --release --dart-define=KAKAO_REST_KEY=${{ secrets.KAKAO_REST_KEY }}
       - uses: actions/upload-artifact@v4
         with:
