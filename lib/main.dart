@@ -49,7 +49,8 @@ class TravelRecordApp extends StatelessWidget {
     return MaterialApp(
       title: 'Hot Place rec.',
       theme: ThemeData(
-        colorSchemeSeed: const Color(0xFF1F3A5F),
+        colorSchemeSeed: const Color(0xFFB5134F),
+        scaffoldBackgroundColor: const Color(0xFFFFF6F4),
         useMaterial3: true,
       ),
       home: HomeShell(deps: deps),
