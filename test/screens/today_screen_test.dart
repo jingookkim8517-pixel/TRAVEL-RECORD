@@ -252,7 +252,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final call = sharer.calls.single;
-    expect(call['text'], '완도 전복거리 — 국물이 진하다\n#완도군 #완도읍 #완도전복거리');
+    expect(call['text'], '완도 전복거리 — 국물이 진하다\n#완도군 #완도전복거리');
     expect(call['assetIds'], ['a', 'b']);
     expect(call['overlayText'], '완도 여행');
 
